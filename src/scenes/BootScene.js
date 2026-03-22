@@ -87,6 +87,7 @@ export class BootScene extends Phaser.Scene {
     this.makeBackground()
     this.makeParallaxLayers()
     this.makeLava()
+    this.makeFireParticle()
     this.makeCheese()
     this.makeSausage()
     // Candy Kingdom (level 2)
@@ -436,6 +437,23 @@ export class BootScene extends Phaser.Scene {
     g1.fillRect(36, 26, 3, 18)
     g1.fillRect(58, 32, 3, 12)
     this.saveTexture(g1, 'lava2', W, H)
+  }
+
+  makeFireParticle() {
+    // Soft radial glow — yellow core → orange → red edge
+    const S = 24
+    const canvas = document.createElement('canvas')
+    canvas.width = S
+    canvas.height = S
+    const ctx = canvas.getContext('2d')
+    const g = ctx.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2)
+    g.addColorStop(0,    'rgba(255,255,200,1)')
+    g.addColorStop(0.35, 'rgba(255,160,20,0.95)')
+    g.addColorStop(0.70, 'rgba(220,50,0,0.65)')
+    g.addColorStop(1,    'rgba(160,0,0,0)')
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, S, S)
+    this.textures.addCanvas('fire_particle', canvas)
   }
 
   // ══════════════════════════════════════════

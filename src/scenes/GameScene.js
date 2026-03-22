@@ -345,8 +345,97 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  touchLava(player) {
-    this.loseLife('lava')
+  touchLava() {
+    if (this.losingLife || this.transitioning) return
+    this.losingLife = true
+    this.playFireDeathAnimation(() => {
+      this.losingLife = false
+      this.loseLife('lava')
+    })
+  }
+
+  playFireDeathAnimation(callback) {
+    const player = this.player
+    const cx = player.x
+    const cy = player.y
+
+    // Freeze player in place
+    player.body.setVelocity(0, 0)
+    player.body.setAllowGravity(false)
+
+    // Camera shake
+    this.cameras.main.shake(700, 0.018)
+
+    // Orange screen flash — anchored to screen centre, not world coords
+    const W = this.scale.width
+    const H = this.scale.height
+    const flash = this.add.rectangle(W / 2, H / 2, W, H, 0xFF3300, 0.32)
+      .setScrollFactor(0).setDepth(20)
+    this.tweens.add({
+      targets: flash, alpha: 0, duration: 750, ease: 'Quad.easeOut',
+      onComplete: () => flash.destroy()
+    })
+
+    // Expanding heat-halo behind player (world-space, camera is frozen on player)
+    const glow = this.add.rectangle(cx, cy, 80, 80, 0xFF6600, 0.65).setDepth(4)
+    this.tweens.add({
+      targets: glow,
+      alpha: 0, scaleX: 3.2, scaleY: 3.2,
+      duration: 680, ease: 'Quad.easeOut',
+      onComplete: () => glow.destroy()
+    })
+
+    // 12 fire sparks rising from lava up through the player
+    const bottom = cy + 32
+    for (let i = 0; i < 12; i++) {
+      const ox = Phaser.Math.Between(-38, 38)
+      const spark = this.add.image(cx + ox, bottom, 'fire_particle')
+        .setDepth(8)
+        .setScale(Phaser.Math.FloatBetween(0.45, 1.15))
+        .setAlpha(Phaser.Math.FloatBetween(0.75, 1.0))
+      this.tweens.add({
+        targets: spark,
+        y: cy + Phaser.Math.Between(-95, -15),
+        x: cx + ox + Phaser.Math.Between(-20, 20),
+        scale: 0,
+        alpha: 0,
+        duration: Phaser.Math.Between(360, 660),
+        delay: i * 38,
+        ease: 'Quad.easeOut',
+        onComplete: () => spark.destroy()
+      })
+    }
+
+    // Tint transition: neutral → fiery orange (255, 255, 255) → (255, 60, 0)
+    this.tweens.addCounter({
+      from: 0, to: 100, duration: 400, ease: 'Cubic.easeIn',
+      onUpdate: tw => {
+        const t = tw.getValue() / 100
+        player.setTint(Phaser.Display.Color.GetColor(
+          255,
+          Math.round(255 * (1 - t * 0.76)),
+          Math.round(255 * (1 - t))
+        ))
+      }
+    })
+
+    // Squish on contact — contrasting impact feel
+    this.time.delayedCall(180, () => {
+      this.tweens.add({
+        targets: player,
+        scaleX: 1.35, scaleY: 0.72,
+        duration: 110, yoyo: true,
+        ease: 'Quad.easeOut'
+      })
+    })
+
+    // Cleanup → callback
+    this.time.delayedCall(830, () => {
+      player.clearTint()
+      player.setScale(1)
+      player.body.setAllowGravity(true)
+      callback()
+    })
   }
 
   loseLife(reason) {
